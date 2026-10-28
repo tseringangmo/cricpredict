@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cricket Predictor 🏏</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0a0e1a;--surface:#111827;--card:#1a2235;--border:#2d3748;
+      --accent:#6366f1;--green:#10b981;--red:#ef4444;--warn:#f59e0b;
+      --text:#e2e8f0;--muted:#94a3b8;
+    }
+    body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+
+    /* Header */
+    header{background:linear-gradient(135deg,#1e1b4b,#312e81 50%,#1e3a5f);padding:20px 28px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+    header h1{font-size:1.5rem;font-weight:700}
+    header .sub{font-size:.78rem;color:#a5b4fc;margin-top:2px}
+    .dot{width:9px;height:9px;border-radius:50%;background:var(--green);margin-left:auto;box-shadow:0 0 8px var(--green);animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+    /* Layout */
+    .container{max-width:1140px;margin:0 auto;padding:28px 20px}
+
+    /* Tabs */
+    .tabs{display:flex;gap:4px;margin-bottom:28px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+    .tab{padding:10px 18px;cursor:pointer;border:none;background:none;color:var(--muted);font-size:.9rem;font-weight:500;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+    .tab:hover{color:var(--text)}
+    .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+    .section{display:none}.section.active{display:block}
+
+    /* Filter bar */
+    .filter-bar{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;align-items:center}
+    .filter-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:.82rem;transition:all .2s}
+    .filter-btn:hover,.filter-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .search-input{padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.85rem;min-width:200px}
+    .search-input:focus{outline:none;border-color:var(--accent)}
+
+    /* Match list */
+    .match-list{display:flex;flex-direction:column;gap:10px}
+    .match-row{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 20px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;transition:border-color .2s}
+    .match-row:hover{border-color:var(--accent)}
+    .match-row.live{border-left:3px solid var(--red)}
+    .match-row.completed{border-left:3px solid var(--green)}
+    .match-row.upcoming{border-left:3px solid var(--accent)}
+
+    .match-teams{font-weight:600;font-size:1rem;margin-bottom:5px}
+    .match-vs{color:var(--accent);margin:0 6px}
+    .match-meta{color:var(--muted);font-size:.8rem;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+    .match-meta span{display:flex;align-items:center;gap:3px}
+    .badge{padding:2px 9px;border-radius:12px;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+    .badge-live{background:rgba(239,68,68,.15);color:var(--red);border:1px solid var(--red)}
+    .badge-upcoming{background:rgba(99,102,241,.15);color:#818cf8;border:1px solid #818cf8}
+    .badge-completed{background:rgba(16,185,129,.15);color:var(--green);border:1px solid var(--green)}
+    .badge-format{background:rgba(245,158,11,.1);color:var(--warn);border:1px solid var(--warn)}
+    .score-line{font-size:.82rem;color:var(--warn);margin-top:3px}
+    .actual-result{font-size:.82rem;color:var(--green);margin-top:3px}
+
+    .match-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end;min-width:130px}
+    .btn{padding:7px 16px;border:none;border-radius:6px;cursor:pointer;font-size:.82rem;font-weight:500;transition:all .2s;white-space:nowrap}
+    .btn-predict{background:var(--accent);color:#fff}
+    .btn-predict:hover{background:#4f46e5}
+    .btn-predict:disabled{background:var(--border);color:var(--muted);cursor:not-allowed}
+    .btn-check{background:rgba(16,185,129,.15);color:var(--green);border:1px solid var(--green)}
+    .btn-check:hover{background:rgba(16,185,129,.3)}
+    .btn-sm{padding:5px 12px;font-size:.78rem}
+
+    /* Custom prediction form */
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:18px}
+    .card-title{font-size:1rem;font-weight:600;margin-bottom:14px}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    @media(max-width:600px){.form-grid{grid-template-columns:1fr}}
+    .form-group{display:flex;flex-direction:column;gap:5px}
+    .form-group label{font-size:.8rem;color:var(--muted);font-weight:500}
+    .form-group select,.form-group input{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:6px;font-size:.9rem}
+    .form-group select:focus,.form-group input:focus{outline:none;border-color:var(--accent)}
+    .submit-btn{grid-column:1/-1;padding:11px;background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:600;cursor:pointer;margin-top:6px}
+    .submit-btn:hover{opacity:.9}
+    .submit-btn:disabled{opacity:.5;cursor:not-allowed}
+
+    /* Prediction result */
+    .result-card{background:linear-gradient(135deg,#1a2235,#1e1b4b);border:1px solid var(--accent);border-radius:14px;padding:24px;margin-top:18px}
+    .result-header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+    .match-title{font-size:1.2rem;font-weight:700}
+    .winner-box{background:rgba(16,185,129,.1);border:1px solid var(--green);border-radius:10px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px}
+    .winner-label{color:var(--green);font-size:.78rem;font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+    .winner-name{font-size:1.4rem;font-weight:700}
+    .accuracy-box{border-radius:10px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px}
+    .accuracy-correct{background:rgba(16,185,129,.1);border:1px solid var(--green)}
+    .accuracy-wrong{background:rgba(239,68,68,.1);border:1px solid var(--red)}
+    .conf-box{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:600}
+    .conf-High{background:rgba(16,185,129,.2);color:var(--green)}
+    .conf-Medium{background:rgba(245,158,11,.2);color:var(--warn)}
+    .conf-Low{background:rgba(239,68,68,.2);color:var(--red)}
+    .prob-section{margin-bottom:18px}
+    .prob-section h4{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
+    .prob-row{margin-bottom:8px}
+    .prob-label{display:flex;justify-content:space-between;margin-bottom:4px;font-size:.85rem}
+    .prob-bg{background:var(--surface);border-radius:5px;height:9px;overflow:hidden}
+    .prob-bar{height:100%;border-radius:5px;transition:width 1s ease}
+    .bar-w{background:linear-gradient(90deg,var(--green),#34d399)}
+    .bar-l{background:linear-gradient(90deg,#4b5563,#6b7280)}
+    .factors-list{list-style:none}
+    .factors-list li{padding:7px 11px;margin-bottom:5px;background:var(--surface);border-radius:6px;font-size:.85rem;border-left:3px solid var(--accent)}
+    .reasoning-text{font-size:.85rem;line-height:1.7;color:var(--muted)}
+
+    /* History table */
+    .history-table{width:100%;border-collapse:collapse}
+    .history-table th,.history-table td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);font-size:.85rem}
+    .history-table th{color:var(--muted);font-weight:500;background:var(--surface)}
+    .history-table tr:hover td{background:rgba(99,102,241,.05)}
+    .tick{color:var(--green);font-size:1.1rem}
+    .cross{color:var(--red);font-size:1.1rem}
+    .pending{color:var(--muted)}
+
+    /* Stats bar */
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center}
+    .stat-val{font-size:1.8rem;font-weight:700;color:var(--accent)}
+    .stat-label{font-size:.75rem;color:var(--muted);margin-top:3px}
+
+    /* Loading */
+    .loading{display:none;text-align:center;padding:32px}
+    .loading.visible{display:block}
+    .spinner{width:44px;height:44px;border:4px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .loading-step{color:var(--muted);font-size:.85rem;margin-top:6px}
+
+    /* Error */
+    .error-box{background:rgba(239,68,68,.1);border:1px solid var(--red);border-radius:8px;padding:14px;color:#fca5a5;display:none;margin-top:14px;font-size:.88rem}
+    .error-box.visible{display:block}
+
+    /* Empty state */
+    .empty{text-align:center;padding:40px;color:var(--muted);font-size:.9rem}
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:1.8rem">🏏</span>
+  <div>
+    <h1>Cricket Predictor</h1>
+    <div class="sub">Powered by Groq · LLaMA 3.3 · Free</div>
+  </div>
+  <div class="dot" id="dot" title="API Status"></div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active"  onclick="switchTab('browse',this)">🌐 All Matches</button>
+    <button class="tab"         onclick="switchTab('custom',this)">⚙️ Custom</button>
+    <button class="tab"         onclick="switchTab('history',this)">📊 History & Accuracy</button>
+    <button class="tab"         onclick="switchTab('about',this)">ℹ️ How It Works</button>
+  </div>
+
+  <!-- ══ TAB: ALL MATCHES ══ -->
+  <div id="tab-browse" class="section active">
+
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterMatches('all',this)">All</button>
+      <button class="filter-btn" onclick="filterMatches('live',this)">🔴 Live</button>
+      <button class="filter-btn" onclick="filterMatches('upcoming',this)">📋 Upcoming</button>
+      <button class="filter-btn" onclick="filterMatches('completed',this)">✅ Completed</button>
+      <input class="search-input" id="search-input" placeholder="🔍 Search teams, series..." oninput="filterMatches('search',null)"/>
+    </div>
+
+    <div id="browse-loading" class="loading visible">
+      <div class="spinner"></div>
+      <div>Loading matches...</div>
+    </div>
+    <div id="match-list" class="match-list"></div>
+
+    <!-- Result panel inside browse tab -->
+    <div id="browse-result-section" style="margin-top:20px">
+      <div id="browse-loading-pred" class="loading">
+        <div class="spinner"></div>
+        <div>Analysing match data with LLaMA 3.3...</div>
+        <div class="loading-step" id="browse-step">Fetching team data...</div>
+      </div>
+      <div id="browse-error" class="error-box"></div>
+      <div id="browse-result"></div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: CUSTOM ══ -->
+  <div id="tab-custom" class="section">
+    <div class="card">
+      <div class="card-title">🎯 Custom Match Prediction — any two teams, any format</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Team 1</label>
+          <input type="text" id="c-team1" placeholder="e.g. India, Mumbai Indians..." list="team-suggestions"/>
+        </div>
+        <div class="form-group">
+          <label>Team 2</label>
+          <input type="text" id="c-team2" placeholder="e.g. Australia, CSK..." list="team-suggestions"/>
+        </div>
+        <div class="form-group">
+          <label>Venue</label>
+          <input type="text" id="c-venue" placeholder="e.g. Wankhede Stadium, Mumbai" list="venue-suggestions"/>
+        </div>
+        <div class="form-group">
+          <label>Match Format</label>
+          <select id="c-format">
+            <option value="IPL">IPL</option>
+            <option value="T20I">T20 International</option>
+            <option value="ODI">ODI</option>
+            <option value="Test">Test</option>
+            <option value="T20">T20 (domestic)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="c-date"/>
+        </div>
+        <div class="form-group">
+          <label>Series / Context (optional)</label>
+          <input type="text" id="c-series" placeholder="e.g. India vs Australia 2025"/>
+        </div>
+        <button class="submit-btn" id="custom-btn" onclick="predictCustom()">🏏 Predict Match</button>
+      </div>
+    </div>
+
+    <div id="custom-loading" class="loading">
+      <div class="spinner"></div><div>Analysing with LLaMA 3.3...</div>
+    </div>
+    <div id="custom-error" class="error-box"></div>
+    <div id="custom-result"></div>
+  </div>
+
+  <!-- ══ TAB: HISTORY ══ -->
+  <div id="tab-history" class="section">
+    <div id="history-stats" class="stats-grid"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+      <div style="color:var(--muted);font-size:.85rem">Every prediction you make is saved here automatically.</div>
+      <button class="btn btn-sm" style="background:rgba(239,68,68,.15);color:var(--red);border:1px solid var(--red)" onclick="clearHistory()">🗑 Clear History</button>
+    </div>
+
+    <div id="history-content">
+      <div class="empty">No predictions yet. Make your first prediction!</div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: ABOUT ══ -->
+  <div id="tab-about" class="section">
+    <div class="card">
+      <div class="card-title">How It Works</div>
+      <p style="color:var(--muted);line-height:1.8;font-size:.9rem">
+        This tool uses a multi-source data pipeline to generate AI-powered cricket match predictions for <strong>any format</strong> — IPL, T20I, ODI, and Test.
+      </p>
+      <br/>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:10px">
+        <div style="background:var(--surface);border-radius:10px;padding:16px;text-align:center">
+          <div style="font-size:1.8rem;margin-bottom:8px">📡</div>
+          <div style="font-weight:600;margin-bottom:5px">CricAPI</div>
+          <div style="color:var(--muted);font-size:.8rem">Live scores, upcoming & completed matches, squad data</div>
+        </div>
+        <div style="background:var(--surface);border-radius:10px;padding:16px;text-align:center">
+          <div style="font-size:1.8rem;margin-bottom:8px">🔍</div>
+          <div style="font-weight:600;margin-bottom:5px">ESPNcricinfo</div>
+          <div style="color:var(--muted);font-size:.8rem">Recent form (last 5 matches), venue & pitch stats</div>
+        </div>
+        <div style="background:var(--surface);border-radius:10px;padding:16px;text-align:center">
+          <div style="font-size:1.8rem;margin-bottom:8px">📰</div>
+          <div style="font-weight:600;margin-bottom:5px">Cricbuzz</div>
+          <div style="color:var(--muted);font-size:.8rem">Injury news, squad updates, latest headlines</div>
+        </div>
+        <div style="background:var(--surface);border-radius:10px;padding:16px;text-align:center">
+          <div style="font-size:1.8rem;margin-bottom:8px">🤖</div>
+          <div style="font-weight:600;margin-bottom:5px">LLaMA 3.3 (Groq)</div>
+          <div style="color:var(--muted);font-size:.8rem">Chain-of-thought reasoning → winner + win % prediction</div>
+        </div>
+        <div style="background:var(--surface);border-radius:10px;padding:16px;text-align:center">
+          <div style="font-size:1.8rem;margin-bottom:8px">✅</div>
+          <div style="font-weight:600;margin-bottom:5px">Accuracy Tracker</div>
+          <div style="color:var(--muted);font-size:.8rem">Every prediction saved locally; compare vs actual results</div>
+        </div>
+        <div style="background:var(--surface);border-radius:10px;padding:16px;text-align:center">
+          <div style="font-size:1.8rem;margin-bottom:8px">🆓</div>
+          <div style="font-weight:600;margin-bottom:5px">100% Free</div>
+          <div style="color:var(--muted);font-size:.8rem">Groq free tier · no credit card · unlimited for personal use</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- Datalist suggestions -->
+<datalist id="team-suggestions">
+  <option value="India"/><option value="Australia"/><option value="England"/>
+  <option value="Pakistan"/><option value="South Africa"/><option value="New Zealand"/>
+  <option value="West Indies"/><option value="Sri Lanka"/><option value="Bangladesh"/>
+  <option value="Afghanistan"/><option value="Zimbabwe"/><option value="Ireland"/>
+  <option value="Mumbai Indians"/><option value="Chennai Super Kings"/>
+  <option value="Royal Challengers Bengaluru"/><option value="Kolkata Knight Riders"/>
+  <option value="Delhi Capitals"/><option value="Sunrisers Hyderabad"/>
+  <option value="Rajasthan Royals"/><option value="Punjab Kings"/>
+  <option value="Lucknow Super Giants"/><option value="Gujarat Titans"/>
+</datalist>
+<datalist id="venue-suggestions">
+  <option value="Wankhede Stadium, Mumbai"/>
+  <option value="MA Chidambaram Stadium, Chennai"/>
+  <option value="M. Chinnaswamy Stadium, Bengaluru"/>
+  <option value="Eden Gardens, Kolkata"/>
+  <option value="Narendra Modi Stadium, Ahmedabad"/>
+  <option value="Arun Jaitley Stadium, Delhi"/>
+  <option value="Rajiv Gandhi International Stadium, Hyderabad"/>
+  <option value="Sawai Mansingh Stadium, Jaipur"/>
+  <option value="Lord's Cricket Ground, London"/>
+  <option value="Melbourne Cricket Ground, Melbourne"/>
+</datalist>
+
+<script>
+const API = '';
+let allMatches = [];
+let currentFilter = 'all';
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+window.onload = async () => {
+  checkHealth();
+  await loadMatches();
+  loadHistory();
+  document.getElementById('c-date').value = new Date().toISOString().split('T')[0];
+};
+
+async function checkHealth() {
+  try {
+    const d = await fetch(`${API}/api/health`).then(r=>r.json());
+    const dot = document.getElementById('dot');
+    const ok = d.hasGroqKey;
+    dot.style.background = ok ? '#10b981' : '#ef4444';
+    dot.style.boxShadow = `0 0 8px ${ok ? '#10b981' : '#ef4444'}`;
+    dot.title = ok ? 'Groq API Ready ✓' : '⚠ GROQ_API_KEY missing!';
+  } catch{}
+}
+
+// ── Load all matches ──────────────────────────────────────────────────────────
+async function loadMatches() {
+  try {
+    const d = await fetch(`${API}/api/matches/all`).then(r=>r.json());
+    document.getElementById('browse-loading').classList.remove('visible');
+    if (!d.success) throw new Error(d.error);
+    allMatches = d.data;
+    renderMatches(allMatches);
+  } catch(e) {
+    document.getElementById('browse-loading').classList.remove('visible');
+    document.getElementById('match-list').innerHTML = `<div class="empty">⚠ Could not load matches: ${e.message}</div>`;
+  }
+}
+
+function renderMatches(matches) {
+  const el = document.getElementById('match-list');
+  if (!matches.length) { el.innerHTML = '<div class="empty">No matches found for this filter.</div>'; return; }
+
+  el.innerHTML = matches.map((m,i) => {
+    const badgeClass = `badge-${m.status}`;
+    const statusLabel = m.status === 'live' ? '🔴 LIVE' : m.status === 'upcoming' ? '📋 Upcoming' : '✅ Completed';
+
+    return `
+    <div class="match-row ${m.status}" id="mrow-${i}">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+          <span class="badge ${badgeClass}">${statusLabel}</span>
+          <span class="badge badge-format">${m.format}</span>
+        </div>
+        <div class="match-teams">${m.team1}<span class="match-vs">vs</span>${m.team2}</div>
+        <div class="match-meta">
+          <span>📍 ${m.venue}</span>
+          <span>📅 ${m.date}</span>
+          <span>🏆 ${m.series}</span>
+        </div>
+        ${m.currentScore ? `<div class="score-line">🔴 ${m.currentScore}</div>` : ''}
+        ${m.status === 'completed' && m.actualResult ? `<div class="actual-result">✅ ${m.actualResult}</div>` : ''}
+      </div>
+      <div class="match-actions">
+        <button class="btn btn-predict" id="pbtn-${i}" onclick="predictBrowsedMatch(${i})">
+          🔮 Predict
+        </button>
+        ${m.status === 'completed' ? `
+          <button class="btn btn-check btn-sm" onclick="checkAccuracy('${m.id}','${m.actualWinner||''}')">
+            ✅ Check Accuracy
+          </button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Filter matches ────────────────────────────────────────────────────────────
+function filterMatches(type, btn) {
+  if (type !== 'search') {
+    currentFilter = type;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
+
+  const query = document.getElementById('search-input').value.toLowerCase();
+  let filtered = allMatches;
+
+  if (currentFilter !== 'all') filtered = filtered.filter(m => m.status === currentFilter);
+  if (query) filtered = filtered.filter(m =>
+    m.team1.toLowerCase().includes(query) ||
+    m.team2.toLowerCase().includes(query) ||
+    m.series.toLowerCase().includes(query) ||
+    m.venue.toLowerCase().includes(query)
+  );
+
+  renderMatches(filtered);
+}
+
+// ── Predict a browsed match ───────────────────────────────────────────────────
+async function predictBrowsedMatch(index) {
+  const query = document.getElementById('search-input').value.toLowerCase();
+  let filtered = allMatches;
+  if (currentFilter !== 'all') filtered = filtered.filter(m => m.status === currentFilter);
+  if (query) filtered = filtered.filter(m =>
+    m.team1.toLowerCase().includes(query) || m.team2.toLowerCase().includes(query) ||
+    m.series.toLowerCase().includes(query) || m.venue.toLowerCase().includes(query)
+  );
+  const match = filtered[index];
+  if (!match) return;
+
+  const btn = document.getElementById(`pbtn-${index}`);
+  if(btn){btn.disabled=true;btn.textContent='⏳...';}
+
+  document.getElementById('browse-loading-pred').classList.add('visible');
+  document.getElementById('browse-result').innerHTML = '';
+  document.getElementById('browse-error').classList.remove('visible');
+  document.getElementById('browse-result-section').scrollIntoView({behavior:'smooth'});
+
+  animateStep('browse-step');
+
+  try {
+    const r = await fetch(`${API}/api/predict/match`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(match)
+    });
+    const d = await r.json();
+    document.getElementById('browse-loading-pred').classList.remove('visible');
+    if(btn){btn.disabled=false;btn.textContent='🔮 Predict';}
+    if (!d.success) throw new Error(d.error);
+    renderResult(d.data.prediction, d.data.accuracyCheck, 'browse-result');
+    loadHistory(); // refresh history tab
+  } catch(e) {
+    document.getElementById('browse-loading-pred').classList.remove('visible');
+    if(btn){btn.disabled=false;btn.textContent='🔮 Predict';}
+    showError('browse-error', e.message);
+  }
+}
+
+// ── Custom prediction ─────────────────────────────────────────────────────────
+async function predictCustom() {
+  const team1 = document.getElementById('c-team1').value.trim();
+  const team2 = document.getElementById('c-team2').value.trim();
+  const venue = document.getElementById('c-venue').value.trim() || 'TBD';
+  const format = document.getElementById('c-format').value;
+  const date = document.getElementById('c-date').value;
+  const series = document.getElementById('c-series').value.trim() || `${team1} vs ${team2}`;
+
+  if (!team1 || !team2) return alert('Please enter both team names');
+  if (team1.toLowerCase() === team2.toLowerCase()) return alert('Teams must be different');
+
+  const btn = document.getElementById('custom-btn');
+  btn.disabled = true; btn.textContent = '⏳ Predicting...';
+
+  document.getElementById('custom-loading').classList.add('visible');
+  document.getElementById('custom-result').innerHTML = '';
+  document.getElementById('custom-error').classList.remove('visible');
+
+  const match = {
+    id: `custom-${Date.now()}`, team1, team2, venue,
+    date, time: '19:30', status: 'upcoming', format, series
+  };
+
+  try {
+    const r = await fetch(`${API}/api/predict/match`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(match)
+    });
+    const d = await r.json();
+    document.getElementById('custom-loading').classList.remove('visible');
+    btn.disabled=false; btn.textContent='🏏 Predict Match';
+    if (!d.success) throw new Error(d.error);
+    renderResult(d.data.prediction, null, 'custom-result');
+    loadHistory();
+    setTimeout(()=>document.getElementById('custom-result').scrollIntoView({behavior:'smooth'}),100);
+  } catch(e) {
+    document.getElementById('custom-loading').classList.remove('visible');
+    btn.disabled=false; btn.textContent='🏏 Predict Match';
+    showError('custom-error', e.message);
+  }
+}
+
+// ── Check accuracy for a completed match ─────────────────────────────────────
+async function checkAccuracy(matchId, actualWinner) {
+  if (!actualWinner) {
+    alert('No actual result available for this match yet.');
+    return;
+  }
+  try {
+    const r = await fetch(`${API}/api/accuracy/check`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ matchId, actualWinner })
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.error);
+    if (d.data) {
+      alert(`Prediction was ${d.data.isCorrect ? '✅ CORRECT' : '❌ WRONG'}\n\nPredicted: ${d.data.prediction.predictedWinner}\nActual: ${d.data.actualWinner}`);
+    } else {
+      alert('No saved prediction found for this match. Make a prediction first!');
+    }
+    loadHistory();
+  } catch(e) {
+    alert(`Error: ${e.message}`);
+  }
+}
+
+// ── Load history tab ──────────────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const d = await fetch(`${API}/api/history`).then(r=>r.json());
+    if (!d.success) return;
+
+    const records = d.data.records;
+    const stats = d.data.stats;
+
+    // Stats
+    document.getElementById('history-stats').innerHTML = `
+      <div class="stat-card"><div class="stat-val">${stats.total}</div><div class="stat-label">Total Predictions</div></div>
+      <div class="stat-card"><div class="stat-val">${stats.checked}</div><div class="stat-label">Verified</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--green)">${stats.correct}</div><div class="stat-label">Correct</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--warn)">${stats.accuracy}%</div><div class="stat-label">Accuracy</div></div>
+    `;
+
+    if (!records.length) {
+      document.getElementById('history-content').innerHTML = '<div class="empty">No predictions yet. Go to All Matches and click Predict!</div>';
+      return;
+    }
+
+    document.getElementById('history-content').innerHTML = `
+      <div style="overflow-x:auto">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Date</th><th>Match</th><th>Format</th><th>Predicted Winner</th>
+            <th>Confidence</th><th>Actual Winner</th><th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${records.map(r => {
+            const icon = r.isCorrect === true ? '<span class="tick">✅</span>'
+                       : r.isCorrect === false ? '<span class="cross">❌</span>'
+                       : '<span class="pending">⏳</span>';
+            return `<tr>
+              <td>${new Date(r.savedAt).toLocaleDateString()}</td>
+              <td><strong>${r.match.team1}</strong> vs <strong>${r.match.team2}</strong></td>
+              <td><span class="badge badge-format" style="font-size:.7rem">${r.match.format}</span></td>
+              <td>${r.prediction.predictedWinner} <small style="color:var(--muted)">(${
+                r.prediction.predictedWinner === r.prediction.team1
+                  ? r.prediction.winProbability.team1
+                  : r.prediction.winProbability.team2}%)</small></td>
+              <td><span class="conf-box conf-${r.prediction.confidence}">${r.prediction.confidence}</span></td>
+              <td>${r.actualWinner || '<span style="color:var(--muted)">—</span>'}</td>
+              <td>${icon}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      </div>`;
+  } catch{}
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all prediction history?')) return;
+  await fetch(`${API}/api/history/clear`, {method:'POST'});
+  loadHistory();
+}
+
+// ── Render prediction result card ─────────────────────────────────────────────
+function renderResult(p, accuracy, containerId) {
+  const isT1 = p.predictedWinner === p.team1;
+  const winProb = isT1 ? p.winProbability.team1 : p.winProbability.team2;
+
+  const accuracyHtml = accuracy ? `
+    <div class="accuracy-box ${accuracy.isCorrect ? 'accuracy-correct' : 'accuracy-wrong'}">
+      <div style="font-size:2rem">${accuracy.isCorrect ? '✅' : '❌'}</div>
+      <div>
+        <div style="font-weight:700;font-size:1rem">${accuracy.isCorrect ? 'Prediction was CORRECT!' : 'Prediction was WRONG'}</div>
+        <div style="color:var(--muted);font-size:.83rem;margin-top:3px">
+          Actual result: <strong>${accuracy.result}</strong><br/>
+          Actual winner: <strong>${accuracy.actualWinner}</strong>
+        </div>
+      </div>
+    </div>` : '';
+
+  const html = `
+    <div class="result-card">
+      <div class="result-header">
+        <div>
+          <div class="match-title">🏏 ${p.team1} vs ${p.team2}</div>
+          <div style="color:var(--muted);font-size:.8rem;margin-top:3px">📍 ${p.venue} · 📅 ${p.date}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="badge ${p.predictionType==='live'?'badge-live':'badge-upcoming'}">${p.predictionType==='live'?'🔴 Live':'📋 Pre-match'}</span>
+          <span class="conf-box conf-${p.confidence}">${p.confidence} Confidence</span>
+        </div>
+      </div>
+
+      ${accuracyHtml}
+
+      <div class="winner-box">
+        <div style="font-size:1.8rem">🏆</div>
+        <div>
+          <div class="winner-label">Predicted Winner</div>
+          <div class="winner-name">${p.predictedWinner}</div>
+          <div style="color:var(--muted);font-size:.82rem;margin-top:2px">Win Probability: <strong style="color:var(--green)">${winProb}%</strong></div>
+        </div>
+      </div>
+
+      <div class="prob-section">
+        <h4>Win Probabilities</h4>
+        <div class="prob-row">
+          <div class="prob-label"><span>${p.team1}</span><span>${p.winProbability.team1}%</span></div>
+          <div class="prob-bg"><div class="prob-bar ${isT1?'bar-w':'bar-l'}" style="width:${p.winProbability.team1}%"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label"><span>${p.team2}</span><span>${p.winProbability.team2}%</span></div>
+          <div class="prob-bg"><div class="prob-bar ${!isT1?'bar-w':'bar-l'}" style="width:${p.winProbability.team2}%"></div></div>
+        </div>
+      </div>
+
+      ${p.keyFactors?.length ? `
+        <div style="margin-bottom:16px">
+          <h4 style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">🔑 Key Factors</h4>
+          <ul class="factors-list">${p.keyFactors.map(f=>`<li>${f}</li>`).join('')}</ul>
+        </div>` : ''}
+
+      ${p.reasoning ? `
+        <div>
+          <h4 style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">📝 Analysis</h4>
+          <p class="reasoning-text">${p.reasoning}</p>
+        </div>` : ''}
+    </div>`;
+
+  document.getElementById(containerId).innerHTML = html;
+
+  // Animate bars
+  setTimeout(()=>{
+    document.querySelectorAll('.prob-bar').forEach(b=>{
+      const w=b.style.width; b.style.width='0';
+      setTimeout(()=>{b.style.width=w;},80);
+    });
+  },50);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(name==='history') loadHistory();
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = `❌ ${msg}`;
+  el.classList.add('visible');
+}
+
+function animateStep(id) {
+  const steps = [
+    'Fetching squads from CricAPI...',
+    'Scraping recent form from ESPNcricinfo...',
+    'Getting venue & pitch stats...',
+    'Collecting injury news from Cricbuzz...',
+    'Sending data to LLaMA 3.3 via Groq...',
+    'Generating prediction with chain-of-thought reasoning...',
+  ];
+  let i=0;
+  const el = document.getElementById(id);
+  const iv = setInterval(()=>{
+    if(!el||i>=steps.length){clearInterval(iv);return;}
+    el.textContent=steps[i++];
+  },2500);
+}
+</script>
+</body>
+</html>

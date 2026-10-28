@@ -1,0 +1,29 @@
+{
+  "name": "ipl-predictor",
+  "version": "1.0.0",
+  "description": "IPL 2025 match prediction agent powered by Claude",
+  "main": "dist/cli.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && node dist/cli.js",
+    "web": "npm run build && node dist/ui/server.js",
+    "dev:cli": "ts-node src/cli.ts",
+    "dev:web": "ts-node src/ui/server.ts"
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "cheerio": "^1.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.0",
+    "express": "^4.19.0",
+    "playwright": "^1.44.0"
+  },
+  "devDependencies": {
+    "@types/cheerio": "^0.22.35",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.4.0"
+  }
+}
